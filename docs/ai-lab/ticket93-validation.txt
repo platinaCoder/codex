@@ -116,3 +116,31 @@ An isolated pseudoterminal using this CLI, a synthetic canonical repository and
 an unreachable local model endpoint verifies /tickets, Enter opening another
 MAIN's ticket, archive filtering and /ticket detail. No model turn is requested.
 Staged-binary terminal output and checks are bundled with the candidate.
+
+Follow-up — MAIN approvals and ordinary repositories
+User requested removal of MAIN ticket-tool permission prompts and the ai_lab
+repository dependency. MAIN list/read/comment/ready operations use the bridge's
+auto-approved tool policy; comments no longer trigger the unconditional ticket
+mutation prompt for the server-owned Standard role. SIDE (including malformed
+SIDE identities) retains forced approval for ticket mutations. Exact-thread
+assignment, lifecycle and exact-turn ready checks remain canonical handler/store
+checks. Other MCP tools and managed approval policies are unchanged.
+
+Ticket discovery now finds the nearest Git repository boundary instead of
+requiring runtime/codex-upstream.toml. Linked worktrees resolve to the primary
+store; submodules and their worktrees keep the superproject store. Independent
+nested repositories remain isolated; malformed Git boundaries do not fall
+through to an enclosing repository. Non-Git folders have no ticket store.
+Existing .agents/tickets locations, repository identity hashes and notification
+metadata keys are retained for compatibility; no ticket migration is required.
+Human-facing ticket descriptions use repository terminology. UI, canonical-store
+lifecycle and real MCP fixtures now exercise repositories without a lab marker.
+
+Follow-up verification: 108 core MCP approval tests, 50 TUI ticket tests, and
+both daemon/embedded bridge startup tests pass. The approval regressions verify
+MAIN list/read/comment/ready paths emit no approval request under bridge policy,
+while SIDE mutations still request explicit approval with permissive settings.
+The ordinary-repository terminal smoke passes inbox/Enter/detail/archive/SIDE
+focus with unchanged canonical ticket hashes and no model request. CLI build,
+formatting and diff checks pass. These are targeted checks; earlier baseline
+matrices are retained as historical evidence rather than claimed reruns.

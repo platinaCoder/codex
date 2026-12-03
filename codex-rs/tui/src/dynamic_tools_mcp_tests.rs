@@ -22,9 +22,7 @@ fn concurrent_main_side_ticket_calls_through_one_mcp_endpoint() -> color_eyre::R
 
 async fn concurrent_ticket_calls() -> color_eyre::Result<()> {
     let lab = tempfile::tempdir()?;
-    std::fs::create_dir(lab.path().join("runtime"))?;
     std::fs::create_dir(lab.path().join(".git"))?;
-    std::fs::write(lab.path().join("runtime/codex-upstream.toml"), "url='test'")?;
     let home = tempfile::tempdir()?;
     let mut config = ConfigBuilder::default()
         .codex_home(home.path().into())

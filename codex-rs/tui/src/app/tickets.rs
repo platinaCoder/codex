@@ -605,7 +605,11 @@ fn modal_lines(document: &Document, role: ActorRole) -> Vec<Line<'static>> {
         role,
         ticket.review_required,
     )));
-    lines.push(Line::from("Actions require an explicit user request and approved ticket tool call; approval never authorizes implementation."));
+    lines.push(Line::from(if role == ActorRole::Main {
+        "Comments use the assigned MAIN's ticket authority; browsing never authorizes implementation."
+    } else {
+        "Actions require an explicit user request and approved ticket tool call; approval never authorizes implementation."
+    }));
     lines
 }
 
@@ -667,8 +671,6 @@ mod tests {
 
     fn install_lab_store(app: &mut App) -> tempfile::TempDir {
         let lab = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(lab.path().join("runtime")).unwrap();
-        std::fs::write(lab.path().join("runtime/codex-upstream.toml"), "url='test'").unwrap();
         std::fs::create_dir(lab.path().join(".git")).unwrap();
         app.config.workspace_roots = vec![
             AbsolutePathBuf::try_from(lab.path().to_path_buf())
@@ -871,8 +873,6 @@ mod tests {
     #[test]
     fn forced_refresh_observes_an_approved_tool_style_update() {
         let lab = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(lab.path().join("runtime")).unwrap();
-        std::fs::write(lab.path().join("runtime/codex-upstream.toml"), "url='test'").unwrap();
         std::fs::create_dir(lab.path().join(".git")).unwrap();
         let root = AbsolutePathBuf::try_from(lab.path().to_path_buf()).unwrap();
         let roots = vec![root];

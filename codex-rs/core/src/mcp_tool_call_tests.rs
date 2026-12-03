@@ -3478,10 +3478,16 @@ async fn prompt_mode_waits_for_approval_when_annotations_do_not_require_approval
 }
 
 #[tokio::test]
-async fn narrow_tui_mutations_prompt_when_global_approval_policy_is_never() {
+async fn side_tui_mutations_prompt_even_when_config_and_global_policy_auto_approve() {
     let (session, mut turn_context, rx_event) = make_session_and_context_with_rx().await;
     let mutable_turn_context =
         Arc::get_mut(&mut turn_context).expect("single turn context reference");
+    mutable_turn_context.role_constraints =
+        crate::session::session::ConversationRoleConstraints::new(
+            codex_protocol::ConversationRole::Side {
+                parent_main_id: codex_protocol::ThreadId::new(),
+            },
+        );
     Arc::make_mut(&mut mutable_turn_context.config)
         .permissions
         .approval_policy
@@ -3547,7 +3553,7 @@ async fn narrow_tui_mutations_prompt_when_global_approval_policy_is_never() {
                     &approval_config(&turn_context),
                     turn_context.config.permissions.permission_profile(),
                     test_environment_id(&turn_context),
-                    McpToolApprovalPolicy::for_server(AppToolApproval::Prompt),
+                    McpToolApprovalPolicy::for_server(AppToolApproval::Approve),
                 )
                 .await
             }
@@ -3865,5 +3871,47 @@ async fn approval_metadata_is_released_when_the_invocation_future_is_dropped() {
                 "other-call".to_string()
             ),
         ],
+    );
+}
+
+#[tokio::test]
+async fn main_ticket_work_uses_tools_without_user_approval() {
+    let (session, turn_context, rx_event) = make_session_and_context_with_rx().await;
+    *session.active_turn.lock().await = Some(ActiveTurn::default());
+    for tool in [
+        "list_tickets",
+        "read_ticket",
+        "append_ticket_comment",
+        "report_ticket_ready",
+    ] {
+        let invocation = McpInvocation {
+            server: TUI_DYNAMIC_TOOLS_SERVER.to_string(),
+            tool: tool.to_string(),
+            arguments: Some(serde_json::json!({"ticketId":1})),
+        };
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(1),
+            maybe_request_mcp_tool_approval(
+                &session,
+                &StepContext::for_test(Arc::clone(&turn_context)),
+                &CancellationToken::new(),
+                &format!("main-{tool}"),
+                &invocation,
+                &ToolName::namespaced(&invocation.server, &invocation.tool),
+                &HookToolName::new(format!("mcp__codex_tui__{tool}")),
+                &approval_metadata(None, None, None, Some("Assigned ticket work"), None),
+                &approval_config(&turn_context),
+                turn_context.config.permissions.permission_profile(),
+                test_environment_id(&turn_context),
+                McpToolApprovalPolicy::for_server(AppToolApproval::Approve),
+            ),
+        )
+        .await
+        .expect("MAIN ticket work must not wait for a user prompt");
+        assert!(result.is_none(), "{tool} unexpectedly requested approval");
+    }
+    assert!(
+        rx_event.try_recv().is_err(),
+        "MAIN ticket work must not emit an approval request"
     );
 }

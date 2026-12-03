@@ -218,7 +218,7 @@ impl DynamicToolMcpServer {
                 "resume_ticket_review": {"approval_mode": "prompt"},
                 "reassign_ticket": {"approval_mode": "prompt"},
                 "retry_ticket_notification": {"approval_mode": "prompt"},
-                "append_ticket_comment": {"approval_mode": "prompt"},
+                "append_ticket_comment": {"approval_mode": "approve"},
                 "fork_thread": {"approval_mode": "prompt"},
                 "create_worktree": {"approval_mode": "approve"}
             }

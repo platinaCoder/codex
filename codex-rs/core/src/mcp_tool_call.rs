@@ -138,8 +138,14 @@ const TUI_APPROVAL_GATED_TICKET_TOOLS: [&str; 7] = [
     "append_ticket_comment",
 ];
 
-fn is_tui_always_prompt_tool(server: &str, tool_name: &str) -> bool {
-    server == TUI_DYNAMIC_TOOLS_SERVER && TUI_APPROVAL_GATED_TICKET_TOOLS.contains(&tool_name)
+fn is_tui_always_prompt_tool(turn_context: &TurnContext, server: &str, tool_name: &str) -> bool {
+    // MAIN's assigned-ticket comments are part of its approved implementation
+    // work. SIDE management still requires explicit approval, including comments.
+    // Canonical assignment/lifecycle authorization remains in the ticket handler.
+    server == TUI_DYNAMIC_TOOLS_SERVER
+        && TUI_APPROVAL_GATED_TICKET_TOOLS.contains(&tool_name)
+        && (tool_name != "append_ticket_comment"
+            || turn_context.role_constraints.requires_strict_read_only())
 }
 
 /// Handles the specified tool call and dispatches the appropriate MCP tool-call
@@ -1536,7 +1542,7 @@ async fn maybe_request_mcp_tool_approval(
     let turn_context = &step_context.turn;
     let strict_auto_review = turn_context.strict_auto_review_enabled();
     let requires_explicit_user_approval =
-        is_tui_always_prompt_tool(&invocation.server, &invocation.tool);
+        is_tui_always_prompt_tool(turn_context, &invocation.server, &invocation.tool);
     let approvals_reviewer = connectors::mcp_approvals_reviewer_from_layers(
         &config.config_layer_stack,
         step_context
@@ -1666,7 +1672,9 @@ pub(crate) async fn request_mcp_tool_user_approval(
         unreachable!("only MCP actions can request MCP tool approval");
     };
 
-    if *approval_policy == AskForApproval::Never && !is_tui_always_prompt_tool(server, tool_name) {
+    if *approval_policy == AskForApproval::Never
+        && !is_tui_always_prompt_tool(turn_context, server, tool_name)
+    {
         return ApprovalResolution {
             decision: ReviewDecision::denied(
                 "MCP tool call requires approval, but approval policy is never",
