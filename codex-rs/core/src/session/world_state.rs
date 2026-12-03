@@ -20,6 +20,7 @@ use crate::context::world_state::PermissionsState;
 use crate::context::world_state::PersistentModeState;
 use crate::context::world_state::PluginsInstructionsState;
 use crate::context::world_state::RealtimeState;
+use crate::context::world_state::SideRoleInstructionsState;
 use crate::context::world_state::ToolsState;
 use crate::context::world_state::TopLevelToolsState;
 use crate::context::world_state::WorldState;
@@ -430,6 +431,11 @@ impl Session {
                     .additional_developer_instructions
                     .as_ref(),
             ));
+        }
+        if turn_context.role_constraints.requires_strict_read_only()
+            && let Some(instructions) = turn_context.developer_instructions.as_deref()
+        {
+            world_state.add_section(SideRoleInstructionsState::new(instructions));
         }
         Ok(world_state)
     }

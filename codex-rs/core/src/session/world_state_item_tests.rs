@@ -122,3 +122,56 @@ async fn initial_context_preserves_world_state_items_and_snapshot() {
         json!({"items": true})
     );
 }
+
+#[tokio::test]
+async fn side_role_instructions_refresh_in_resumed_session_context() {
+    let (session, turn) = make_session_and_context().await;
+    let mut turn = Arc::new(turn);
+    // Seed a pre-migration context baseline, as reconstruction does on resume.
+    let legacy_step = StepContext::for_test(Arc::clone(&turn));
+    session
+        .record_context_updates_and_set_reference_context_item(&legacy_step)
+        .await
+        .expect("legacy context");
+    drop(legacy_step);
+    let current = Arc::get_mut(&mut turn).expect("unique context");
+    current.role_constraints =
+        super::session::ConversationRoleConstraints::new(codex_protocol::ConversationRole::Side {
+            parent_main_id: codex_protocol::ThreadId::new(),
+        });
+    current.developer_instructions = current.role_constraints.apply_developer_instructions(None);
+    let step = StepContext::for_test(turn);
+    session
+        .record_context_updates_and_set_reference_context_item(&step)
+        .await
+        .expect("resumed SIDE context");
+    let first = serde_json::to_string(
+        &session
+            .clone_history()
+            .await
+            .raw_items()
+            .collect::<Vec<_>>(),
+    )
+    .unwrap();
+    assert!(first.contains("Current SIDE role instructions follow."));
+    assert!(first.contains("resume_ticket_review"));
+    assert_eq!(
+        first
+            .matches("Current SIDE role instructions follow.")
+            .count(),
+        1
+    );
+    session
+        .record_context_updates_and_set_reference_context_item(&step)
+        .await
+        .expect("unchanged SIDE context");
+    let second = serde_json::to_string(
+        &session
+            .clone_history()
+            .await
+            .raw_items()
+            .collect::<Vec<_>>(),
+    )
+    .unwrap();
+    assert_eq!(first, second);
+}
